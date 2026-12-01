@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0e1013">
+<meta name="apple-mobile-web-app-title" content="Oche Cam">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Oche Cam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ RÉGLAGES DE PARTIE ============ -->
+<section id="screen-setup" class="screen">
+  <header class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>Oche Cam</h1>
+      <p class="muted">Compteur de fléchettes à la caméra</p>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-game="x01" aria-selected="true">X01</button>
+    <button class="tab" role="tab" data-game="cricket" aria-selected="false">Cricket cut-throat</button>
+  </div>
+
+  <div class="panel" id="settings-x01">
+    <label class="field"><span>Score de départ</span>
+      <div class="seg" data-name="start">
+        <button data-v="301">301</button><button data-v="501" class="on">501</button><button data-v="701">701</button><button data-v="901">901</button>
+      </div>
+    </label>
+    <label class="field"><span>Entrée</span>
+      <div class="seg" data-name="inRule">
+        <button data-v="single" class="on">Single in</button><button data-v="double">Double in</button>
+      </div>
+    </label>
+    <label class="field"><span>Sortie</span>
+      <div class="seg" data-name="outRule">
+        <button data-v="single">Single out</button><button data-v="double" class="on">Double out</button><button data-v="master">Master out</button>
+      </div>
+    </label>
+  </div>
+
+  <div class="panel" id="settings-cricket" hidden>
+    <p class="muted small">Numéros 15 à 20 et Bull. Trois marques ferment un numéro. Les marques en plus donnent des points à chaque adversaire qui ne l'a pas fermé. Le premier qui ferme tout avec le plus petit score gagne.</p>
+    <label class="field"><span>Limite de tours</span>
+      <div class="seg" data-name="roundLimit">
+        <button data-v="0" class="on">Aucune</button><button data-v="15">15</button><button data-v="20">20</button><button data-v="25">25</button>
+      </div>
+    </label>
+  </div>
+
+  <div class="panel">
+    <label class="field"><span>Legs</span>
+      <div class="seg" data-name="legsBestOf">
+        <button data-v="1" class="on">1</button><button data-v="3">Best of 3</button><button data-v="5">Best of 5</button><button data-v="7">Best of 7</button><button data-v="9">Best of 9</button>
+      </div>
+    </label>
+    <label class="field"><span>Sets</span>
+      <div class="seg" data-name="setsBestOf">
+        <button data-v="0" class="on">Sans sets</button><button data-v="3">Best of 3</button><button data-v="5">Best of 5</button><button data-v="7">Best of 7</button>
+      </div>
+    </label>
+  </div>
+
+  <div class="panel">
+    <div class="row-between"><h2>Joueurs</h2><span class="muted small" id="player-count"></span></div>
+    <ol id="players" class="players"></ol>
+    <button class="btn ghost" id="add-player">+ Ajouter un joueur</button>
+  </div>
+
+  <div class="panel">
+    <h2>Caméra</h2>
+    <div class="row-between">
+      <label class="switch"><input type="checkbox" id="use-camera" checked><span>Compter avec la caméra</span></label>
+      <span class="pill" id="calib-status">Non calibrée</span>
+    </div>
+    <label class="field"><span>Sensibilité de détection</span>
+      <input type="range" id="sensitivity" min="1" max="5" step="1" value="3">
+    </label>
+    <label class="switch"><input type="checkbox" id="voice" checked><span>Annonce vocale des scores</span></label>
+    <button class="btn ghost" id="open-calib">Calibrer la caméra</button>
+  </div>
+
+  <button class="btn primary big" id="start-game">Lancer la partie</button>
+  <p class="muted small center" id="setup-hint"></p>
+</section>
+
+<!-- ============ CALIBRATION ============ -->
+<section id="screen-calib" class="screen" hidden>
+  <div class="row-between">
+    <button class="btn ghost" id="calib-back">← Retour</button>
+    <h2>Calibration</h2>
+    <span></span>
+  </div>
+  <p class="small">Fixe le téléphone face à la cible, puis fais glisser les 4 repères sur le <b>bord extérieur du double</b>, au milieu des secteurs <b>20, 6, 3 et 11</b>. La grille bleue doit se superposer aux fils de la cible.</p>
+  <div class="stage" id="calib-stage">
+    <video id="calib-video" playsinline muted></video>
+    <canvas id="calib-canvas"></canvas>
+    <canvas id="loupe" width="160" height="160" hidden></canvas>
+  </div>
+  <p class="error" id="calib-error" hidden></p>
+  <div class="row gap">
+    <button class="btn ghost" id="calib-reset">Replacer les repères</button>
+    <button class="btn primary" id="calib-save">Enregistrer</button>
+  </div>
+</section>
+
+<!-- ============ PARTIE ============ -->
+<section id="screen-game" class="screen game" hidden>
+  <header class="game-top">
+    <button class="icon-btn" id="menu-btn" aria-label="Menu">☰</button>
+    <div class="match-info" id="match-info"></div>
+    <span class="pill" id="det-status">Caméra coupée</span>
+  </header>
+
+  <div class="game-grid">
+    <div class="col-main">
+      <div class="thrower" id="thrower">
+        <div class="thrower-name" id="t-name"></div>
+        <div class="thrower-score" id="t-score"></div>
+        <div class="thrower-sub" id="t-sub"></div>
+      </div>
+
+      <div class="volley" id="volley"></div>
+
+      <div class="actions">
+        <button class="btn ghost" id="btn-miss">Raté</button>
+        <button class="btn ghost" id="btn-del">Effacer</button>
+        <button class="btn ghost" id="btn-undo">Annuler</button>
+        <button class="btn primary" id="btn-next">Valider</button>
+      </div>
+
+      <div class="view-switch">
+        <div class="seg" id="view-seg">
+          <button data-v="camera" class="on">Caméra</button><button data-v="board">Cible</button>
+        </div>
+        <span class="muted small" id="view-hint">Touchez une fléchette puis la cible pour corriger.</span>
+      </div>
+      <div class="stage" id="game-stage">
+        <video id="game-video" playsinline muted></video>
+        <canvas id="game-canvas"></canvas>
+        <div class="stage-msg" id="stage-msg" hidden></div>
+      </div>
+      <div class="board-wrap" id="board-wrap" hidden>
+        <canvas id="board-canvas" width="600" height="600"></canvas>
+      </div>
+    </div>
+
+    <div class="col-side">
+      <div id="scoreboard"></div>
+      <div class="panel log-panel">
+        <h2>Dernières volées</h2>
+        <ol id="log" class="log"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MENU / MODALES ============ -->
+<div class="modal" id="menu" hidden>
+  <div class="sheet">
+    <h2>Menu</h2>
+    <button class="btn ghost" id="m-stats">Statistiques</button>
+    <button class="btn ghost" id="m-calib">Recalibrer la caméra</button>
+    <button class="btn ghost" id="m-reset">Réinitialiser l'image de référence</button>
+    <button class="btn ghost" id="m-debug">Afficher la détection brute</button>
+    <button class="btn ghost" id="m-voice">Annonce vocale : oui</button>
+    <button class="btn danger" id="m-quit">Abandonner la partie</button>
+    <button class="btn primary" id="m-close">Fermer</button>
+  </div>
+</div>
+
+<div class="modal" id="result" hidden>
+  <div class="sheet">
+    <p class="eyebrow" id="r-eyebrow"></p>
+    <h2 class="result-title" id="r-title"></h2>
+    <div id="r-stats"></div>
+    <div class="row gap">
+      <button class="btn ghost" id="r-undo">Annuler la dernière volée</button>
+      <button class="btn primary" id="r-next">Continuer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="confirm" hidden>
+  <div class="sheet">
+    <h2 id="c-title"></h2>
+    <p id="c-text"></p>
+    <div class="row gap">
+      <button class="btn ghost" id="c-no">Non</button>
+      <button class="btn danger" id="c-yes">Oui</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
